@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔧 Debug Capacitor Mobile</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; }
+        .warning { background: #fff3cd; color: #856404; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        #logs { height: 400px; overflow-y: auto; background: #f8f9fa; padding: 10px; border: 1px solid #dee2e6; }
+        button { padding: 10px 20px; margin: 5px; border: none; border-radius: 5px; cursor: pointer; }
+        .btn-primary { background: #007bff; color: white; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-warning { background: #ffc107; color: black; }
+    </style>
+    
+    <!-- Capacitor Core -->
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@capacitor/core@latest/dist/index.esm.js"></script>
+    <script nomodule src="https://cdn.jsdelivr.net/npm/@capacitor/core@latest/dist/index.js"></script>
+</head>
+<body>
+    <h1>🔧 Debug Capacitor Mobile</h1>
+    <p><strong>Finalidade:</strong> Testar carregamento e funcionamento do Capacitor em dispositivos móveis</p>
+    
+    <div id="statusCapacitor" class="status info">⏳ Verificando Capacitor...</div>
+    <div id="statusPlugins" class="status info">⏳ Verificando plugins...</div>
+    <div id="statusPermissions" class="status info">⏳ Verificando permissões...</div>
+    
+    <h2>🧪 Testes Manuais</h2>
+    <button class="btn-primary" onclick="testarDeteccaoPlataforma()">🔍 Detectar Plataforma</button>
+    <button class="btn-success" onclick="testarPermissoes()">🔐 Testar Permissões</button>
+    <button class="btn-warning" onclick="testarSalvamento()">💾 Testar Salvamento</button>
+    <button class="btn-primary" onclick="testarCompartilhamento()">📤 Testar Compartilhamento</button>
+    
+    <h2>📋 Logs Detalhados</h2>
+    <div id="logs"></div>
+    
+    <h2>📊 Informações do Sistema</h2>
+    <div id="systemInfo"></div>
+
+    <script>
+        let capacitorReady = false;
+        let plugins = {};
+        
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logs = document.getElementById('logs');
+            const color = {
+                'info': '#0c5460',
+                'success': '#155724', 
+                'warning': '#856404',
+                'error': '#721c24'
+            }[type] || '#0c5460';
+            
+            logs.innerHTML += `<div style="color: ${color};">[${timestamp}] ${message}</div>`;
+            logs.scrollTop = logs.scrollHeight;
+            console.log(`[${type.toUpperCase()}] ${message}`);
+        }
+        
+        function updateStatus(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.className = `status ${type}`;
+            element.innerHTML = message;
+        }
+        
+        // Aguardar Capacitor estar disponível
+        async function waitForCapacitor() {
+            log('🔄 Aguardando Capacitor estar disponível...');
+            
+            let attempts = 0;
+            const maxAttempts = 30; // 3 segundos
+            
+            while (attempts < maxAttempts) {
+                if (window.Capacitor) {
+                    log('✅ Capacitor detectado!', 'success');
+                    capacitorReady = true;
+                    return true;
+                }
+                
+                await new Promise(resolve => setTimeout(resolve, 100));
+                attempts++;
+                
+                if (attempts % 10 === 0) {
+                    log(`⏳ Tentativa ${attempts}/${maxAttempts} - ainda aguardando...`, 'warning');
+                }
+            }
+            
+            log('❌ Timeout: Capacitor não foi carregado em 3 segundos', 'error');
+            return false;
+        }
+        
+        // Verificar plugins
+        function checkPlugins() {
+            if (!window.Capacitor) {
+                log('❌ Capacitor não disponível para verificar plugins', 'error');
+                return {};
+            }
+            
+            const requiredPlugins = ['Filesystem', 'Share', 'Geolocation', 'Device'];
+            const found = {};
+            
+            for (const plugin of requiredPlugins) {
+                const isAvailable = !!window.Capacitor.Plugins?.[plugin];
+                found[plugin] = isAvailable;
+                
+                const status = isAvailable ? '✅' : '❌';
+                log(`${status} Plugin ${plugin}: ${isAvailable ? 'Disponível' : 'Indisponível'}`, isAvailable ? 'success' : 'error');
+            }
+            
+            return found;
+        }
+        
+        // Verificar permissões
+        async function checkPermissions() {
+            if (!plugins.Filesystem) {
+                log('❌ Plugin Filesystem não disponível para verificar permissões', 'error');
+                return;
+            }
+            
+            try {
+                log('🔐 Verificando permissões de armazenamento...');
+                const permissions = await window.Capacitor.Plugins.Filesystem.checkPermissions();
+                log(`📋 Permissões atuais: ${JSON.stringify(permissions)}`, 'info');
+                
+                if (permissions.publicStorage !== 'granted') {
+                    log('⚠️ Permissões não concedidas, solicitando...', 'warning');
+                    const requested = await window.Capacitor.Plugins.Filesystem.requestPermissions();
+                    log(`📋 Permissões após solicitação: ${JSON.stringify(requested)}`, 'info');
+                    return requested;
+                } else {
+                    log('✅ Permissões já concedidas!', 'success');
+                    return permissions;
+                }
+            } catch (error) {
+                log(`❌ Erro ao verificar permissões: ${error.message}`, 'error');
+                return null;
+            }
+        }
+        
+        // Inicialização
+        async function initialize() {
+            log('🚀 Iniciando verificação do Capacitor...');
+            
+            // Verificar se é mobile
+            const userAgent = navigator.userAgent;
+            const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(userAgent);
+            log(`📱 User Agent: ${userAgent}`, 'info');
+            log(`📱 Detectado como mobile: ${isMobile}`, isMobile ? 'success' : 'warning');
+            
+            // Aguardar Capacitor
+            const hasCapacitor = await waitForCapacitor();
+            
+            if (hasCapacitor) {
+                updateStatus('statusCapacitor', '✅ Capacitor carregado com sucesso!', 'success');
+                
+                // Verificar se é nativo
+                const isNative = window.Capacitor.isNativePlatform?.() || false;
+                log(`🏠 Plataforma nativa: ${isNative}`, isNative ? 'success' : 'info');
+                
+                if (isNative) {
+                    // Verificar plugins
+                    plugins = checkPlugins();
+                    const pluginCount = Object.values(plugins).filter(Boolean).length;
+                    updateStatus('statusPlugins', `✅ ${pluginCount}/4 plugins disponíveis`, pluginCount >= 2 ? 'success' : 'warning');
+                    
+                    // Verificar permissões
+                    if (plugins.Filesystem) {
+                        const permissions = await checkPermissions();
+                        if (permissions?.publicStorage === 'granted') {
+                            updateStatus('statusPermissions', '✅ Permissões de armazenamento concedidas', 'success');
+                        } else {
+                            updateStatus('statusPermissions', '⚠️ Permissões de armazenamento não concedidas', 'warning');
+                        }
+                    } else {
+                        updateStatus('statusPermissions', '❌ Plugin Filesystem indisponível', 'error');
+                    }
+                } else {
+                    updateStatus('statusPlugins', 'ℹ️ Executando em modo web', 'info');
+                    updateStatus('statusPermissions', 'ℹ️ Permissões não aplicáveis no web', 'info');
+                }
+            } else {
+                updateStatus('statusCapacitor', '❌ Capacitor não foi carregado', 'error');
+                updateStatus('statusPlugins', '❌ Plugins indisponíveis', 'error');
+                updateStatus('statusPermissions', '❌ Permissões indisponíveis', 'error');
+            }
+            
+            // Informações do sistema
+            updateSystemInfo();
+        }
+        
+        function updateSystemInfo() {
+            const info = document.getElementById('systemInfo');
+            info.innerHTML = `
+                <strong>URL:</strong> ${window.location.href}<br>
+                <strong>User Agent:</strong> ${navigator.userAgent}<br>
+                <strong>Capacitor:</strong> ${window.Capacitor ? 'Disponível' : 'Indisponível'}<br>
+                <strong>Plataforma Nativa:</strong> ${window.Capacitor?.isNativePlatform?.() || false}<br>
+                <strong>Plugins Carregados:</strong> ${window.Capacitor?.Plugins ? Object.keys(window.Capacitor.Plugins).join(', ') : 'Nenhum'}<br>
+                <strong>Timestamp:</strong> ${new Date().toLocaleString()}
+            `;
+        }
+        
+        // Testes manuais
+        function testarDeteccaoPlataforma() {
+            log('🔍 Testando detecção de plataforma...', 'info');
+            log(`Capacitor disponível: ${!!window.Capacitor}`, 'info');
+            log(`É nativo: ${window.Capacitor?.isNativePlatform?.() || false}`, 'info');
+            log(`Plugins: ${window.Capacitor?.Plugins ? Object.keys(window.Capacitor.Plugins).length : 0}`, 'info');
+        }
+        
+        async function testarPermissoes() {
+            log('🔐 Testando permissões...', 'info');
+            await checkPermissions();
+        }
+        
+        async function testarSalvamento() {
+            log('💾 Testando salvamento de arquivo...', 'info');
+            
+            if (!window.Capacitor?.isNativePlatform?.()) {
+                log('⚠️ Não é plataforma nativa, testando download web...', 'warning');
+                
+                try {
+                    const content = `Teste de salvamento - ${new Date().toISOString()}`;
+                    const blob = new Blob([content], { type: 'text/plain' });
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'teste.txt';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
+                    log('✅ Download web iniciado', 'success');
+                } catch (error) {
+                    log(`❌ Erro no download web: ${error.message}`, 'error');
+                }
+                return;
+            }
+            
+            if (!plugins.Filesystem) {
+                log('❌ Plugin Filesystem não disponível', 'error');
+                return;
+            }
+            
+            try {
+                const content = `Teste mobile - ${new Date().toISOString()}`;
+                const fileName = 'teste_mobile.txt';
+                
+                // Tentar Documents primeiro
+                try {
+                    const result = await window.Capacitor.Plugins.Filesystem.writeFile({
+                        path: fileName,
+                        data: content,
+                        directory: 'DOCUMENTS',
+                        encoding: 'utf8'
+                    });
+                    log(`✅ Arquivo salvo em Documents: ${result.uri}`, 'success');
+                } catch (docError) {
+                    log(`⚠️ Erro em Documents: ${docError.message}`, 'warning');
+                    
+                    // Tentar External Storage
+                    try {
+                        const result = await window.Capacitor.Plugins.Filesystem.writeFile({
+                            path: fileName,
+                            data: content,
+                            directory: 'EXTERNAL_STORAGE',
+                            encoding: 'utf8'
+                        });
+                        log(`✅ Arquivo salvo em External Storage: ${result.uri}`, 'success');
+                    } catch (extError) {
+                        log(`❌ Erro em External Storage: ${extError.message}`, 'error');
+                    }
+                }
+            } catch (error) {
+                log(`❌ Erro geral no salvamento: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testarCompartilhamento() {
+            log('📤 Testando compartilhamento...', 'info');
+            
+            if (!window.Capacitor?.isNativePlatform?.()) {
+                log('⚠️ Compartilhamento só funciona em plataforma nativa', 'warning');
+                return;
+            }
+            
+            if (!plugins.Share) {
+                log('❌ Plugin Share não disponível', 'error');
+                return;
+            }
+            
+            try {
+                await window.Capacitor.Plugins.Share.share({
+                    title: 'Teste do InspecRom',
+                    text: 'Teste de compartilhamento do sistema InspecRom',
+                    dialogTitle: 'Compartilhar teste'
+                });
+                log('✅ Compartilhamento iniciado', 'success');
+            } catch (error) {
+                log(`❌ Erro no compartilhamento: ${error.message}`, 'error');
+            }
+        }
+        
+        // Inicializar quando DOM estiver pronto
+        document.addEventListener('DOMContentLoaded', initialize);
+    </script>
+</body>
+</html>

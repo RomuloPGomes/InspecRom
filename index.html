@@ -309,6 +309,11 @@
     .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
   </style>
 
+  <!-- Capacitor Core -->
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@capacitor/core@latest/dist/index.esm.js"></script>
+  <script nomodule src="https://cdn.jsdelivr.net/npm/@capacitor/core@latest/dist/index.js"></script>
+  
+  <!-- XLSX e outras dependências -->
   <script src="lib/xlsx.full.min.js"></script>
   <script src="js/excel-storage.js"></script>
   <script src="js/excel-templates.js"></script>
@@ -318,6 +323,59 @@
 </head>
 
 <body>
+  <!-- Inicialização do Capacitor -->
+  <script>
+    // Aguardar carregamento do Capacitor
+    window.addEventListener('DOMContentLoaded', async () => {
+      console.log('🔧 DEBUG: DOM carregado, inicializando Capacitor...');
+      
+      // Aguardar Capacitor estar disponível
+      let capacitorReady = false;
+      let attempts = 0;
+      const maxAttempts = 20;
+      
+      while (!capacitorReady && attempts < maxAttempts) {
+        if (window.Capacitor) {
+          console.log('✅ DEBUG: Capacitor detectado!');
+          capacitorReady = true;
+          
+          // Verificar se é plataforma nativa
+          const isNative = window.Capacitor.isNativePlatform?.() || false;
+          console.log('🔧 DEBUG: Plataforma nativa?', isNative);
+          
+          if (isNative) {
+            // Aguardar plugins estarem prontos
+            console.log('🔧 DEBUG: Aguardando plugins do Capacitor...');
+            try {
+              await window.Capacitor.Plugins?.Device?.getInfo?.();
+              console.log('✅ DEBUG: Plugins do Capacitor prontos!');
+            } catch (e) {
+              console.warn('⚠️ DEBUG: Alguns plugins podem não estar disponíveis:', e);
+            }
+          }
+          
+          break;
+        }
+        
+        console.log(`🔧 DEBUG: Aguardando Capacitor... tentativa ${attempts + 1}/${maxAttempts}`);
+        await new Promise(resolve => setTimeout(resolve, 100));
+        attempts++;
+      }
+      
+      if (!capacitorReady) {
+        console.log('ℹ️ DEBUG: Capacitor não detectado, usando modo web');
+      }
+      
+      // Disparar evento customizado para indicar que está pronto
+      window.dispatchEvent(new CustomEvent('capacitorReady', { 
+        detail: { 
+          isReady: capacitorReady, 
+          isNative: capacitorReady && window.Capacitor?.isNativePlatform?.() 
+        } 
+      }));
+    });
+  </script>
+
   <div class="container" role="application">
     <button id="installPwaBtn" class="btn btn-primary" style="position:fixed;right:18px;bottom:18px;z-index:999;display:none;padding:12px 24px;font-size:1.1rem">📲 Instalar App</button>
     <div class="header" role="banner">
@@ -1736,8 +1794,73 @@
       Object.values(dadosGeraisFields).forEach(f=> f.addEventListener('blur', saveActiveInspecaoData));
 
       // ====== Geolocalização (Capacitor + fallback navegador)
+      
+      // Helper: Aguardar Capacitor estar pronto
+      async function waitForCapacitor() {
+        return new Promise((resolve) => {
+          if (window.Capacitor) {
+            console.log('✅ DEBUG: Capacitor já está disponível');
+            resolve(true);
+            return;
+          }
+          
+          // Aguardar evento customizado
+          window.addEventListener('capacitorReady', (event) => {
+            console.log('✅ DEBUG: Evento capacitorReady recebido:', event.detail);
+            resolve(event.detail.isReady);
+          }, { once: true });
+          
+          // Timeout de segurança
+          setTimeout(() => {
+            console.log('⚠️ DEBUG: Timeout aguardando Capacitor, continuando sem...');
+            resolve(false);
+          }, 3000);
+        });
+      }
+      
+      // Helper: Verificar plugins específicos
+      async function ensureCapacitorPlugins() {
+        await waitForCapacitor();
+        
+        if (!window?.Capacitor?.isNativePlatform?.()) {
+          console.log('ℹ️ DEBUG: Não é plataforma nativa, plugins não necessários');
+          return { hasPlugins: false, isNative: false };
+        }
+        
+        const requiredPlugins = ['Filesystem', 'Share'];
+        const availablePlugins = {};
+        let allAvailable = true;
+        
+        for (const plugin of requiredPlugins) {
+          const isAvailable = !!window?.Capacitor?.Plugins?.[plugin];
+          availablePlugins[plugin] = isAvailable;
+          
+          console.log(`🔧 DEBUG: Plugin ${plugin}:`, isAvailable ? '✅ Disponível' : '❌ Indisponível');
+          
+          if (!isAvailable) {
+            allAvailable = false;
+          }
+        }
+        
+        if (!allAvailable) {
+          console.warn('⚠️ DEBUG: Nem todos os plugins estão disponíveis:', availablePlugins);
+          showToast('Alguns recursos móveis podem não funcionar completamente. Tentando método alternativo...', 'warning');
+        }
+        
+        return { 
+          hasPlugins: allAvailable, 
+          isNative: true, 
+          plugins: availablePlugins,
+          Filesystem: window?.Capacitor?.Plugins?.Filesystem,
+          Share: window?.Capacitor?.Plugins?.Share
+        };
+      }
+      
       async function obterCoordenadas() {
         try {
+          // Aguardar Capacitor estar pronto
+          await waitForCapacitor();
+          
           const isNative = window?.Capacitor?.isNativePlatform?.() || false;
           if (isNative) {
             // Plugin nativo do Capacitor
@@ -2070,13 +2193,14 @@
         const nomeArquivo = `inspecao_${appState.activeInspecaoId}`.replace(/[^a-zA-Z0-9\-_]/g,'_');
         console.log('🔧 DEBUG: Nome do arquivo:', nomeArquivo);
         try {
-          const isNative = window?.Capacitor?.isNativePlatform?.() || false;
-          console.log('🔧 DEBUG: É nativo?', isNative);
+          // Verificar Capacitor e plugins
+          console.log('🔧 DEBUG: Verificando Capacitor e plugins...');
+          const capacitorInfo = await ensureCapacitorPlugins();
+          console.log('🔧 DEBUG: Info do Capacitor:', capacitorInfo);
           
-          if (isNative) {
+          if (capacitorInfo.isNative && capacitorInfo.hasPlugins) {
             console.log('🔧 DEBUG: Usando exportação nativa (Capacitor)...');
-            const Filesystem = window?.Capacitor?.Plugins?.Filesystem;
-            const Share = window?.Capacitor?.Plugins?.Share;
+            const { Filesystem, Share } = capacitorInfo;
             
             if (!Filesystem) {
               console.error('❌ DEBUG: Filesystem plugin não disponível');
@@ -3094,13 +3218,14 @@
       console.log('🔧 DEBUG: Tentando salvar arquivo:', fileName);
       
       try {
-        const isNative = window?.Capacitor?.isNativePlatform?.() || false;
-        console.log('🔧 DEBUG: É nativo?', isNative);
+        // Verificar Capacitor e plugins
+        console.log('🔧 DEBUG: Verificando Capacitor e plugins...');
+        const capacitorInfo = await ensureCapacitorPlugins();
+        console.log('🔧 DEBUG: Info do Capacitor:', capacitorInfo);
         
-        if (isNative) {
+        if (capacitorInfo.isNative && capacitorInfo.hasPlugins) {
           console.log('🔧 DEBUG: Usando exportação nativa (Capacitor)...');
-          const Filesystem = window?.Capacitor?.Plugins?.Filesystem;
-          const Share = window?.Capacitor?.Plugins?.Share;
+          const { Filesystem, Share } = capacitorInfo;
           
           if (!Filesystem) {
             console.error('❌ DEBUG: Filesystem plugin não disponível');
@@ -3253,13 +3378,14 @@
         // Gerar HTML
         const htmlContent = gerarRelatorioHTMLComFotos(data, totals, totalGeral, verbaTotal);
         
-        const isNative = window?.Capacitor?.isNativePlatform?.() || false;
-        console.log('🔧 DEBUG: É nativo?', isNative);
+        // Verificar Capacitor e plugins
+        console.log('🔧 DEBUG: Verificando Capacitor e plugins...');
+        const capacitorInfo = await ensureCapacitorPlugins();
+        console.log('🔧 DEBUG: Info do Capacitor:', capacitorInfo);
         
-        if (isNative) {
+        if (capacitorInfo.isNative && capacitorInfo.hasPlugins) {
           console.log('🔧 DEBUG: Usando salvamento nativo para HTML...');
-          const Filesystem = window?.Capacitor?.Plugins?.Filesystem;
-          const Share = window?.Capacitor?.Plugins?.Share;
+          const { Filesystem, Share } = capacitorInfo;
           
           if (!Filesystem) {
             console.error('❌ DEBUG: Filesystem plugin não disponível');

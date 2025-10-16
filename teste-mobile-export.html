@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teste Mobile Export</title>
+</head>
+<body>
+    <h1>🧪 Teste de Exportação Mobile</h1>
+    
+    <h2>Status do Sistema:</h2>
+    <div id="status">Verificando...</div>
+    
+    <h2>Testes:</h2>
+    <button onclick="testarDeteccao()">🔍 Testar Detecção Mobile</button>
+    <button onclick="testarPermissoes()">🔐 Testar Permissões</button>
+    <button onclick="testarSalvamento()">💾 Testar Salvamento</button>
+    
+    <h2>Logs:</h2>
+    <div id="logs" style="background: #f0f0f0; padding: 10px; max-height: 300px; overflow-y: auto;"></div>
+
+    <script>
+        function log(msg) {
+            const logs = document.getElementById('logs');
+            logs.innerHTML += new Date().toLocaleTimeString() + ': ' + msg + '<br>';
+            logs.scrollTop = logs.scrollInnerHTML;
+            console.log('🧪 TEST:', msg);
+        }
+
+        function testarDeteccao() {
+            log('Iniciando teste de detecção...');
+            
+            const isNative = window?.Capacitor?.isNativePlatform?.();
+            log('É nativo? ' + isNative);
+            log('Capacitor disponível? ' + !!window.Capacitor);
+            log('Plugins disponíveis:');
+            
+            if (window.Capacitor?.Plugins) {
+                const plugins = Object.keys(window.Capacitor.Plugins);
+                log('- ' + plugins.join(', '));
+            } else {
+                log('- Nenhum plugin encontrado');
+            }
+            
+            log('User Agent: ' + navigator.userAgent);
+        }
+
+        async function testarPermissoes() {
+            log('Iniciando teste de permissões...');
+            
+            if (!window?.Capacitor?.isNativePlatform?.()) {
+                log('❌ Não é ambiente nativo, pulando teste');
+                return;
+            }
+            
+            const Filesystem = window?.Capacitor?.Plugins?.Filesystem;
+            if (!Filesystem) {
+                log('❌ Plugin Filesystem não disponível');
+                return;
+            }
+            
+            try {
+                log('Solicitando permissões...');
+                const result = await Filesystem.requestPermissions();
+                log('✅ Permissões resultado: ' + JSON.stringify(result));
+            } catch (error) {
+                log('❌ Erro ao solicitar permissões: ' + error.message);
+            }
+        }
+
+        async function testarSalvamento() {
+            log('Iniciando teste de salvamento...');
+            
+            if (!window?.Capacitor?.isNativePlatform?.()) {
+                log('❌ Não é ambiente nativo, testando web fallback...');
+                testarWebFallback();
+                return;
+            }
+            
+            const Filesystem = window?.Capacitor?.Plugins?.Filesystem;
+            if (!Filesystem) {
+                log('❌ Plugin Filesystem não disponível');
+                return;
+            }
+            
+            const testData = 'Teste de dados - ' + new Date().toISOString();
+            const fileName = 'teste_mobile.txt';
+            
+            // Testar Documents
+            try {
+                log('Tentando salvar em Documents...');
+                const result = await Filesystem.writeFile({
+                    path: fileName,
+                    data: testData,
+                    directory: 'DOCUMENTS',
+                    encoding: 'utf8'
+                });
+                log('✅ Sucesso em Documents: ' + result.uri);
+                return;
+            } catch (error) {
+                log('⚠️ Falha em Documents: ' + error.message);
+            }
+            
+            // Testar External Storage
+            try {
+                log('Tentando salvar em External Storage...');
+                const result = await Filesystem.writeFile({
+                    path: fileName,
+                    data: testData,
+                    directory: 'EXTERNAL_STORAGE',
+                    encoding: 'utf8'
+                });
+                log('✅ Sucesso em External Storage: ' + result.uri);
+                return;
+            } catch (error) {
+                log('⚠️ Falha em External Storage: ' + error.message);
+            }
+            
+            // Testar Cache
+            try {
+                log('Tentando salvar em Cache...');
+                const result = await Filesystem.writeFile({
+                    path: fileName,
+                    data: testData,
+                    directory: 'CACHE',
+                    encoding: 'utf8'
+                });
+                log('✅ Sucesso em Cache: ' + result.uri);
+                return;
+            } catch (error) {
+                log('❌ Falha total: ' + error.message);
+            }
+        }
+
+        function testarWebFallback() {
+            log('Testando método web de download...');
+            try {
+                const testData = 'Teste de dados web - ' + new Date().toISOString();
+                const blob = new Blob([testData], { type: 'text/plain' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'teste_web.txt';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+                log('✅ Download web iniciado');
+            } catch (error) {
+                log('❌ Erro no método web: ' + error.message);
+            }
+        }
+
+        // Status inicial
+        window.addEventListener('load', () => {
+            log('Sistema carregado');
+            testarDeteccao();
+            
+            document.getElementById('status').innerHTML = `
+                <strong>Plataforma:</strong> ${window?.Capacitor?.isNativePlatform?.() ? 'Mobile (Nativo)' : 'Web'}<br>
+                <strong>Capacitor:</strong> ${window.Capacitor ? 'Disponível' : 'Não disponível'}<br>
+                <strong>Timestamp:</strong> ${new Date().toLocaleString()}
+            `;
+        });
+    </script>
+</body>
+</html>

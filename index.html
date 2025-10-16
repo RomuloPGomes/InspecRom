@@ -2072,42 +2072,106 @@
         try {
           const isNative = window?.Capacitor?.isNativePlatform?.() || false;
           console.log('🔧 DEBUG: É nativo?', isNative);
+          
           if (isNative) {
+            console.log('🔧 DEBUG: Usando exportação nativa (Capacitor)...');
             const Filesystem = window?.Capacitor?.Plugins?.Filesystem;
             const Share = window?.Capacitor?.Plugins?.Share;
-            if (!Filesystem) throw new Error('Filesystem indisponível');
+            
+            if (!Filesystem) {
+              console.error('❌ DEBUG: Filesystem plugin não disponível');
+              throw new Error('Plugin Filesystem não disponível');
+            }
+            
+            // Verificar e solicitar permissões
+            try {
+              console.log('🔧 DEBUG: Solicitando permissões de armazenamento...');
+              await Filesystem.requestPermissions();
+              console.log('✅ DEBUG: Permissões concedidas');
+            } catch (permError) {
+              console.warn('⚠️ DEBUG: Erro ao solicitar permissões:', permError);
+              showToast('Permissão de armazenamento necessária para exportar arquivo.', 'warning');
+            }
+            
             const buffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
             const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            
+            // Converter blob para base64
             const base64Data = await new Promise((resolve, reject) => {
               const reader = new FileReader();
               reader.onloadend = () => resolve(String(reader.result).split(',')[1]);
               reader.onerror = reject;
               reader.readAsDataURL(blob);
             });
-            try { await Filesystem.requestPermissions?.(); } catch {}
-            const writeRes = await Filesystem.writeFile({
-              path: `${nomeArquivo}.xlsx`,
-              data: base64Data,
-              directory: 'DOCUMENTS'
-            });
-            // Obter URI para compartilhamento
-            let fileUri;
+            
+            console.log('🔧 DEBUG: Dados convertidos para base64, tamanho:', base64Data.length);
+            
             try {
-              const stat = await Filesystem.getUri({ path: `${nomeArquivo}.xlsx`, directory: 'DOCUMENTS' });
-              fileUri = stat?.uri;
-            } catch {}
-            showToast('Arquivo exportado em Documentos.', 'success');
-            // Oferecer compartilhamento se disponível
-            if (Share && fileUri) {
+              // Tentar salvar em diferentes diretórios
+              let savedPath = null;
+              const fileName = `${nomeArquivo}.xlsx`;
+              
+              // Tentar Documents primeiro
               try {
-                await Share.share({
-                  title: `${nomeArquivo}.xlsx`,
-                  text: 'Exportação de registros',
-                  url: fileUri,
-                  dialogTitle: 'Compartilhar arquivo'
+                console.log('🔧 DEBUG: Tentando salvar em Documents...');
+                const writeRes = await Filesystem.writeFile({
+                  path: fileName,
+                  data: base64Data,
+                  directory: 'DOCUMENTS'
                 });
-              } catch (e) { console.warn('Share cancelado/indisp.:', e); }
+                savedPath = writeRes.uri;
+                console.log('✅ DEBUG: Arquivo salvo em Documents:', savedPath);
+              } catch (docError) {
+                console.warn('⚠️ DEBUG: Erro ao salvar em Documents:', docError);
+                
+                // Tentar External Storage
+                try {
+                  console.log('🔧 DEBUG: Tentando salvar em External Storage...');
+                  const writeRes = await Filesystem.writeFile({
+                    path: fileName,
+                    data: base64Data,
+                    directory: 'EXTERNAL_STORAGE'
+                  });
+                  savedPath = writeRes.uri;
+                  console.log('✅ DEBUG: Arquivo salvo em External Storage:', savedPath);
+                } catch (extError) {
+                  console.warn('⚠️ DEBUG: Erro ao salvar em External Storage:', extError);
+                  
+                  // Tentar Cache como último recurso
+                  console.log('🔧 DEBUG: Tentando salvar em Cache...');
+                  const writeRes = await Filesystem.writeFile({
+                    path: fileName,
+                    data: base64Data,
+                    directory: 'CACHE'
+                  });
+                  savedPath = writeRes.uri;
+                  console.log('✅ DEBUG: Arquivo salvo em Cache:', savedPath);
+                }
+              }
+              
+              showToast('Arquivo exportado com sucesso! Verifique sua pasta de Downloads.', 'success');
+              
+              // Tentar compartilhar o arquivo se possível
+              if (Share && savedPath) {
+                try {
+                  console.log('🔧 DEBUG: Tentando compartilhar arquivo...');
+                  await Share.share({
+                    title: `Exportação de Registros - ${nomeArquivo}`,
+                    text: 'Dados de inspeção exportados do InspecRom',
+                    url: savedPath,
+                    dialogTitle: 'Compartilhar arquivo de exportação'
+                  });
+                  console.log('✅ DEBUG: Arquivo compartilhado com sucesso');
+                } catch (shareError) {
+                  console.warn('⚠️ DEBUG: Erro ao compartilhar (normal se cancelado):', shareError);
+                }
+              }
+              
+            } catch (fsError) {
+              console.error('❌ DEBUG: Erro ao usar Filesystem:', fsError);
+              throw new Error(`Erro no sistema de arquivos: ${fsError.message}`);
             }
+            
             return;
           }
           // Web fallback
@@ -2904,7 +2968,7 @@
     }
 
     // Gerar relatório
-    gastosElements.gerarRelatorioBtn.addEventListener('click', () => {
+    gastosElements.gerarRelatorioBtn.addEventListener('click', async () => {
       console.log('🔧 DEBUG: Iniciando geração de relatório...');
       
       // Verificar se XLSX está disponível
@@ -3030,9 +3094,116 @@
       console.log('🔧 DEBUG: Tentando salvar arquivo:', fileName);
       
       try {
+        const isNative = window?.Capacitor?.isNativePlatform?.() || false;
+        console.log('🔧 DEBUG: É nativo?', isNative);
+        
+        if (isNative) {
+          console.log('🔧 DEBUG: Usando exportação nativa (Capacitor)...');
+          const Filesystem = window?.Capacitor?.Plugins?.Filesystem;
+          const Share = window?.Capacitor?.Plugins?.Share;
+          
+          if (!Filesystem) {
+            console.error('❌ DEBUG: Filesystem plugin não disponível');
+            throw new Error('Plugin Filesystem não disponível');
+          }
+          
+          // Verificar e solicitar permissões
+          try {
+            console.log('🔧 DEBUG: Solicitando permissões de armazenamento...');
+            await Filesystem.requestPermissions();
+            console.log('✅ DEBUG: Permissões concedidas');
+          } catch (permError) {
+            console.warn('⚠️ DEBUG: Erro ao solicitar permissões:', permError);
+            showToast('Permissão de armazenamento necessária para exportar arquivo.', 'warning');
+          }
+          
+          const buffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+          const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+          
+          // Converter blob para base64
+          const base64Data = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(String(reader.result).split(',')[1]);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+          
+          console.log('🔧 DEBUG: Dados convertidos para base64, tamanho:', base64Data.length);
+          
+          try {
+            // Tentar salvar em diferentes diretórios
+            let savedPath = null;
+            
+            // Tentar Documents primeiro
+            try {
+              console.log('🔧 DEBUG: Tentando salvar em Documents...');
+              const writeRes = await Filesystem.writeFile({
+                path: fileName,
+                data: base64Data,
+                directory: 'DOCUMENTS'
+              });
+              savedPath = writeRes.uri;
+              console.log('✅ DEBUG: Arquivo salvo em Documents:', savedPath);
+            } catch (docError) {
+              console.warn('⚠️ DEBUG: Erro ao salvar em Documents:', docError);
+              
+              // Tentar External Storage
+              try {
+                console.log('🔧 DEBUG: Tentando salvar em External Storage...');
+                const writeRes = await Filesystem.writeFile({
+                  path: fileName,
+                  data: base64Data,
+                  directory: 'EXTERNAL_STORAGE'
+                });
+                savedPath = writeRes.uri;
+                console.log('✅ DEBUG: Arquivo salvo em External Storage:', savedPath);
+              } catch (extError) {
+                console.warn('⚠️ DEBUG: Erro ao salvar em External Storage:', extError);
+                
+                // Tentar Cache como último recurso
+                console.log('🔧 DEBUG: Tentando salvar em Cache...');
+                const writeRes = await Filesystem.writeFile({
+                  path: fileName,
+                  data: base64Data,
+                  directory: 'CACHE'
+                });
+                savedPath = writeRes.uri;
+                console.log('✅ DEBUG: Arquivo salvo em Cache:', savedPath);
+              }
+            }
+            
+            showToast('Relatório de gastos exportado com sucesso! Verifique sua pasta de Downloads.', 'success');
+            
+            // Tentar compartilhar o arquivo se possível
+            if (Share && savedPath) {
+              try {
+                console.log('🔧 DEBUG: Tentando compartilhar arquivo...');
+                await Share.share({
+                  title: `Relatório de Gastos - ${fileName}`,
+                  text: 'Relatório de gastos exportado do InspecRom',
+                  url: savedPath,
+                  dialogTitle: 'Compartilhar relatório de gastos'
+                });
+                console.log('✅ DEBUG: Arquivo compartilhado com sucesso');
+              } catch (shareError) {
+                console.warn('⚠️ DEBUG: Erro ao compartilhar (normal se cancelado):', shareError);
+              }
+            }
+            
+            return;
+            
+          } catch (fsError) {
+            console.error('❌ DEBUG: Erro ao usar Filesystem:', fsError);
+            throw new Error(`Erro no sistema de arquivos: ${fsError.message}`);
+          }
+        }
+        
+        // Fallback para web
+        console.log('🔧 DEBUG: Usando método web tradicional...');
         XLSX.writeFile(wb, fileName);
         console.log('✅ DEBUG: Arquivo salvo com sucesso!');
         showToast('Relatório gerado com sucesso! Verifique sua pasta de Downloads.', 'success');
+        
       } catch (error) {
         console.error('❌ DEBUG: Erro ao salvar arquivo:', error);
         
@@ -3059,7 +3230,7 @@
     });
 
     // Gerar relatório HTML com fotos
-    gastosElements.gerarRelatorioFotosBtn.addEventListener('click', () => {
+    gastosElements.gerarRelatorioFotosBtn.addEventListener('click', async () => {
       console.log('🔧 DEBUG: Iniciando geração de relatório HTML com fotos...');
       
       const data = gastosStorage.getData();
@@ -3082,6 +3253,115 @@
         // Gerar HTML
         const htmlContent = gerarRelatorioHTMLComFotos(data, totals, totalGeral, verbaTotal);
         
+        const isNative = window?.Capacitor?.isNativePlatform?.() || false;
+        console.log('🔧 DEBUG: É nativo?', isNative);
+        
+        if (isNative) {
+          console.log('🔧 DEBUG: Usando salvamento nativo para HTML...');
+          const Filesystem = window?.Capacitor?.Plugins?.Filesystem;
+          const Share = window?.Capacitor?.Plugins?.Share;
+          
+          if (!Filesystem) {
+            console.error('❌ DEBUG: Filesystem plugin não disponível');
+            throw new Error('Plugin Filesystem não disponível');
+          }
+          
+          // Verificar e solicitar permissões
+          try {
+            console.log('🔧 DEBUG: Solicitando permissões de armazenamento...');
+            await Filesystem.requestPermissions();
+            console.log('✅ DEBUG: Permissões concedidas');
+          } catch (permError) {
+            console.warn('⚠️ DEBUG: Erro ao solicitar permissões:', permError);
+            showToast('Permissão de armazenamento necessária para salvar relatório.', 'warning');
+          }
+          
+          const fileName = `Relatorio_Gastos_com_Fotos_${new Date().toISOString().split('T')[0]}.html`;
+          
+          try {
+            // Tentar salvar em diferentes diretórios
+            let savedPath = null;
+            
+            // Tentar Documents primeiro
+            try {
+              console.log('🔧 DEBUG: Tentando salvar HTML em Documents...');
+              const writeRes = await Filesystem.writeFile({
+                path: fileName,
+                data: htmlContent,
+                directory: 'DOCUMENTS',
+                encoding: 'utf8'
+              });
+              savedPath = writeRes.uri;
+              console.log('✅ DEBUG: HTML salvo em Documents:', savedPath);
+            } catch (docError) {
+              console.warn('⚠️ DEBUG: Erro ao salvar em Documents:', docError);
+              
+              // Tentar External Storage
+              try {
+                console.log('🔧 DEBUG: Tentando salvar HTML em External Storage...');
+                const writeRes = await Filesystem.writeFile({
+                  path: fileName,
+                  data: htmlContent,
+                  directory: 'EXTERNAL_STORAGE',
+                  encoding: 'utf8'
+                });
+                savedPath = writeRes.uri;
+                console.log('✅ DEBUG: HTML salvo em External Storage:', savedPath);
+              } catch (extError) {
+                console.warn('⚠️ DEBUG: Erro ao salvar em External Storage:', extError);
+                
+                // Tentar Cache como último recurso
+                console.log('🔧 DEBUG: Tentando salvar HTML em Cache...');
+                const writeRes = await Filesystem.writeFile({
+                  path: fileName,
+                  data: htmlContent,
+                  directory: 'CACHE',
+                  encoding: 'utf8'
+                });
+                savedPath = writeRes.uri;
+                console.log('✅ DEBUG: HTML salvo em Cache:', savedPath);
+              }
+            }
+            
+            showToast('Relatório HTML com fotos salvo! Verifique sua pasta de Downloads.', 'success');
+            
+            // Tentar compartilhar o arquivo se possível
+            if (Share && savedPath) {
+              try {
+                console.log('🔧 DEBUG: Tentando compartilhar HTML...');
+                await Share.share({
+                  title: `Relatório com Fotos - ${fileName}`,
+                  text: 'Relatório de gastos com fotos do InspecRom',
+                  url: savedPath,
+                  dialogTitle: 'Compartilhar relatório com fotos'
+                });
+                console.log('✅ DEBUG: HTML compartilhado com sucesso');
+              } catch (shareError) {
+                console.warn('⚠️ DEBUG: Erro ao compartilhar (normal se cancelado):', shareError);
+              }
+            }
+            
+            // Mostrar prévia se possível
+            try {
+              const newWindow = window.open();
+              if (newWindow) {
+                newWindow.document.write(htmlContent);
+                newWindow.document.close();
+              }
+            } catch (previewError) {
+              console.warn('⚠️ DEBUG: Não foi possível abrir prévia:', previewError);
+            }
+            
+            return;
+            
+          } catch (fsError) {
+            console.error('❌ DEBUG: Erro ao usar Filesystem para HTML:', fsError);
+            throw new Error(`Erro no sistema de arquivos: ${fsError.message}`);
+          }
+        }
+        
+        // Fallback para web
+        console.log('🔧 DEBUG: Usando método web para HTML...');
         // Criar blob e fazer download
         const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
         const url = window.URL.createObjectURL(blob);

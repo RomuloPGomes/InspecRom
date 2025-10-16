@@ -916,10 +916,6 @@
               <input type="date" id="periodo_inicio" name="periodo_inicio" />
             </div>
             <div class="form-group">
-              <label for="periodo_fim">Data Fim:</label>
-              <input type="date" id="periodo_fim" name="periodo_fim" />
-            </div>
-            <div class="form-group">
               <label for="verba_total">Verba Total (R$):</label>
               <input type="number" id="verba_total" name="verba_total" step="0.01" placeholder="0,00" />
             </div>
@@ -931,6 +927,54 @@
           </div>
           <div class="form-row" style="margin-top: 10px;">
             <button type="button" id="gerarRelatorioFotosBtn" class="btn btn-warning">📸 Relatório com Fotos (HTML)</button>
+          </div>
+        </div>
+
+        <!-- Adicionar Novo Gasto -->
+        <div class="section">
+          <div class="section-header"><h3>➕ Adicionar Gasto</h3></div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="gasto_categoria">Categoria:</label>
+              <select id="gasto_categoria" name="gasto_categoria">
+                <option value="">Selecione...</option>
+                <option value="hospedagem">🏨 Hospedagem</option>
+                <option value="combustivel">⛽ Combustível</option>
+                <option value="alimentacao">🍽️ Alimentação</option>
+                <option value="deslocamento">🚗 Deslocamento</option>
+                <option value="outros">📋 Outros</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="gasto_valor">Valor (R$):</label>
+              <input type="number" id="gasto_valor" name="gasto_valor" step="0.01" placeholder="0,00" />
+            </div>
+            <div class="form-group">
+              <label for="gasto_data">Data:</label>
+              <input type="date" id="gasto_data" name="gasto_data" />
+            </div>
+          </div>
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label for="gasto_descricao">Descrição:</label>
+              <input type="text" id="gasto_descricao" name="gasto_descricao" placeholder="Descrição do gasto..." />
+            </div>
+            <div class="form-group">
+              <label for="gasto_foto">Foto da Nota:</label>
+              <input type="file" id="gasto_foto" name="gasto_foto" accept="image/*" capture="camera" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <button type="button" id="adicionarGastoBtn" class="btn btn-primary">💰 Adicionar Gasto</button>
+            <button type="button" id="cancelarEdicaoGastoBtn" class="btn btn-secondary" style="display: none;">❌ Cancelar Edição</button>
+          </div>
+          
+          <!-- Preview da foto selecionada -->
+          <div id="previewFotoGasto" style="display: none; margin-top: 10px;">
+            <p><strong>📸 Foto selecionada:</strong></p>
+            <img id="imgPreviewGasto" style="max-width: 200px; max-height: 200px; border-radius: 8px; border: 2px solid #ddd;" />
           </div>
         </div>
 
@@ -973,47 +1017,6 @@
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-
-        <!-- Adicionar Novo Gasto -->
-        <div class="section">
-          <div class="section-header"><h3>➕ Adicionar Gasto</h3></div>
-          <div class="form-row">
-            <div class="form-group">
-              <label for="gasto_categoria">Categoria:</label>
-              <select id="gasto_categoria" name="gasto_categoria">
-                <option value="">Selecione...</option>
-                <option value="hospedagem">🏨 Hospedagem</option>
-                <option value="combustivel">⛽ Combustível</option>
-                <option value="alimentacao">🍽️ Alimentação</option>
-                <option value="deslocamento">🚗 Deslocamento</option>
-                <option value="outros">📋 Outros</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="gasto_valor">Valor (R$):</label>
-              <input type="number" id="gasto_valor" name="gasto_valor" step="0.01" placeholder="0,00" />
-            </div>
-            <div class="form-group">
-              <label for="gasto_data">Data:</label>
-              <input type="date" id="gasto_data" name="gasto_data" />
-            </div>
-          </div>
-          
-          <div class="form-row">
-            <div class="form-group">
-              <label for="gasto_descricao">Descrição:</label>
-              <input type="text" id="gasto_descricao" name="gasto_descricao" placeholder="Descrição do gasto..." />
-            </div>
-            <div class="form-group">
-              <label for="gasto_foto">Foto da Nota:</label>
-              <input type="file" id="gasto_foto" name="gasto_foto" accept="image/*" capture="camera" />
-            </div>
-          </div>
-
-          <div class="form-row">
-            <button type="button" id="adicionarGastoBtn" class="btn btn-primary">💰 Adicionar Gasto</button>
           </div>
         </div>
 
@@ -2682,11 +2685,11 @@
       getData() {
         try {
           return JSON.parse(localStorage.getItem(this.STORAGE_KEY)) || { 
-            config: { periodo_inicio: '', periodo_fim: '', verba_total: 0 },
+            config: { periodo_inicio: '', verba_total: 0 },
             gastos: []
           };
         } catch {
-          return { config: { periodo_inicio: '', periodo_fim: '', verba_total: 0 }, gastos: [] };
+          return { config: { periodo_inicio: '', verba_total: 0 }, gastos: [] };
         }
       },
       
@@ -2698,7 +2701,6 @@
     // Elementos DOM para controle de gastos
     const gastosElements = {
       periodoInicio: document.getElementById('periodo_inicio'),
-      periodoFim: document.getElementById('periodo_fim'),
       verbaTotal: document.getElementById('verba_total'),
       salvarConfigBtn: document.getElementById('salvarConfigGastosBtn'),
       gerarRelatorioBtn: document.getElementById('gerarRelatorioGastosBtn'),
@@ -2710,6 +2712,9 @@
       gastoDescricao: document.getElementById('gasto_descricao'),
       gastoFoto: document.getElementById('gasto_foto'),
       adicionarGastoBtn: document.getElementById('adicionarGastoBtn'),
+      cancelarEdicaoGastoBtn: document.getElementById('cancelarEdicaoGastoBtn'),
+      previewFotoGasto: document.getElementById('previewFotoGasto'),
+      imgPreviewGasto: document.getElementById('imgPreviewGasto'),
       
       listaGastos: document.getElementById('listaGastos'),
       
@@ -2723,6 +2728,9 @@
       verbaRestante: document.getElementById('verba-restante'),
       verbaTotalDisplay: document.getElementById('verba-total-display')
     };
+
+    // Estado de edição de gastos
+    let editandoGastoId = null;
 
     // Funções utilitárias
     function formatMoney(value) {
@@ -2792,7 +2800,6 @@
       
       // Carregar configuração
       gastosElements.periodoInicio.value = data.config.periodo_inicio || '';
-      gastosElements.periodoFim.value = data.config.periodo_fim || '';
       gastosElements.verbaTotal.value = data.config.verba_total || '';
       
       // Atualizar displays
@@ -2872,7 +2879,8 @@
             <h4>${getCategoriaIcon(gasto.categoria)} ${gasto.categoria.charAt(0).toUpperCase() + gasto.categoria.slice(1)} - ${formatMoney(gasto.valor)}</h4>
             <div class="registro-item-actions">
               <button class="btn btn-link" onclick="viewGastoFoto(${index})" aria-label="Ver foto">📷 Foto</button>
-              <button class="btn btn-secondary" onclick="deleteGasto(${index})" aria-label="Excluir gasto">Excluir</button>
+              <button class="btn btn-warning" onclick="editGasto(${index})" aria-label="Editar gasto">✏️ Editar</button>
+              <button class="btn btn-secondary" onclick="deleteGasto(${index})" aria-label="Excluir gasto">🗑️ Excluir</button>
             </div>
           </div>
           <p><strong>Data:</strong> ${new Date(gasto.data).toLocaleDateString('pt-BR')}</p>
@@ -2898,7 +2906,6 @@
       const data = gastosStorage.getData();
       data.config = {
         periodo_inicio: gastosElements.periodoInicio.value,
-        periodo_fim: gastosElements.periodoFim.value,
         verba_total: parseFloat(gastosElements.verbaTotal.value) || 0
       };
       
@@ -2907,7 +2914,43 @@
       showToast('Configuração salva com sucesso!', 'success');
     });
 
-    // Adicionar novo gasto
+    // Preview da foto selecionada
+    gastosElements.gastoFoto.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          gastosElements.imgPreviewGasto.src = e.target.result;
+          gastosElements.previewFotoGasto.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      } else {
+        gastosElements.previewFotoGasto.style.display = 'none';
+      }
+    });
+
+    // Limpar formulário de gasto
+    function clearGastoForm() {
+      gastosElements.gastoCategoria.value = '';
+      gastosElements.gastoValor.value = '';
+      gastosElements.gastoData.value = '';
+      gastosElements.gastoDescricao.value = '';
+      gastosElements.gastoFoto.value = '';
+      gastosElements.previewFotoGasto.style.display = 'none';
+      
+      // Resetar estado de edição
+      editandoGastoId = null;
+      gastosElements.adicionarGastoBtn.textContent = '💰 Adicionar Gasto';
+      gastosElements.cancelarEdicaoGastoBtn.style.display = 'none';
+    }
+
+    // Cancelar edição
+    gastosElements.cancelarEdicaoGastoBtn.addEventListener('click', () => {
+      clearGastoForm();
+      showToast('Edição cancelada', 'info');
+    });
+
+    // Adicionar/Editar gasto
     gastosElements.adicionarGastoBtn.addEventListener('click', async () => {
       const categoria = gastosElements.gastoCategoria.value;
       const valor = parseFloat(gastosElements.gastoValor.value);
@@ -2923,39 +2966,51 @@
       if (fotoFile) {
         try {
           fotoBase64 = await fileToBase64(fotoFile);
+          // Redimensionar imagem para otimizar espaço
+          fotoBase64 = await resizeImage(fotoBase64, 400, 400, 0.8);
         } catch (error) {
           console.error('Erro ao processar foto:', error);
           return showToast('Erro ao processar foto.', 'error');
         }
       }
 
-      const novoGasto = {
-        categoria,
-        valor,
-        data,
-        descricao,
-        foto: fotoBase64,
-        timestamp: Date.now()
-      };
-
       const storageData = gastosStorage.getData();
-      storageData.gastos.push(novoGasto);
+      
+      if (editandoGastoId !== null) {
+        // Editando gasto existente
+        const gastoIndex = storageData.gastos.findIndex(g => g.id === editandoGastoId);
+        if (gastoIndex !== -1) {
+          storageData.gastos[gastoIndex] = {
+            ...storageData.gastos[gastoIndex],
+            categoria,
+            valor,
+            data,
+            descricao,
+            ...(fotoBase64 && { foto: fotoBase64 }) // Só atualiza foto se nova foi selecionada
+          };
+          showToast('Gasto atualizado com sucesso!', 'success');
+        }
+        } else {
+        // Adicionando novo gasto
+        const novoGasto = {
+          id: Date.now(),
+          categoria,
+          valor,
+          data,
+          descricao,
+          foto: fotoBase64,
+          timestamp: Date.now()
+        };
+
+        storageData.gastos.push(novoGasto);
+        showToast('Gasto adicionado com sucesso!', 'success');
+      }
+
       gastosStorage.saveData(storageData);
-
-      // Limpar formulário
-      gastosElements.gastoCategoria.value = '';
-      gastosElements.gastoValor.value = '';
-      gastosElements.gastoData.value = '';
-      gastosElements.gastoDescricao.value = '';
-      gastosElements.gastoFoto.value = '';
-
-      // Atualizar displays
+      clearGastoForm();
       updateGastosDisplay();
       loadGastosList();
-      showToast('Gasto adicionado com sucesso!', 'success');
-    });
-
-    // Deletar gasto
+    });    // Deletar gasto
     function deleteGasto(index) {
       showConfirm('Tem certeza que deseja excluir este gasto?').then(confirmed => {
         if (confirmed) {
@@ -2967,6 +3022,43 @@
           showToast('Gasto excluído com sucesso!', 'success');
         }
       });
+    }
+
+    // Editar gasto
+    function editGasto(index) {
+      const data = gastosStorage.getData();
+      const gasto = data.gastos[index];
+      
+      if (!gasto) {
+        return showToast('Gasto não encontrado.', 'error');
+      }
+
+      // Preencher formulário com dados do gasto
+      gastosElements.gastoCategoria.value = gasto.categoria;
+      gastosElements.gastoValor.value = gasto.valor;
+      gastosElements.gastoData.value = gasto.data;
+      gastosElements.gastoDescricao.value = gasto.descricao || '';
+      
+      // Limpar campo de foto (usuário pode adicionar nova)
+      gastosElements.gastoFoto.value = '';
+      
+      // Mostrar preview da foto existente se houver
+      if (gasto.foto) {
+        gastosElements.imgPreviewGasto.src = gasto.foto;
+        gastosElements.previewFotoGasto.style.display = 'block';
+      } else {
+        gastosElements.previewFotoGasto.style.display = 'none';
+      }
+      
+      // Configurar estado de edição
+      editandoGastoId = gasto.id;
+      gastosElements.adicionarGastoBtn.textContent = '✏️ Atualizar Gasto';
+      gastosElements.cancelarEdicaoGastoBtn.style.display = 'inline-block';
+      
+      // Scroll para o formulário
+      document.querySelector('div[data-tab="controle_gastos"] .section:nth-child(2)').scrollIntoView({ behavior: 'smooth' });
+      
+      showToast('Modo de edição ativado. Modifique os campos e clique em "Atualizar Gasto".', 'info');
     }
 
     // Ver foto do gasto
@@ -3031,7 +3123,7 @@
           <div class="header">
             <h1>📊 RELATÓRIO DE CONTROLE DE GASTOS</h1>
             <h2>COM FOTOS DAS NOTAS FISCAIS</h2>
-            <p><strong>Período:</strong> ${data.config.periodo_inicio ? new Date(data.config.periodo_inicio).toLocaleDateString('pt-BR') : 'Não definido'} até ${data.config.periodo_fim ? new Date(data.config.periodo_fim).toLocaleDateString('pt-BR') : 'Não definido'}</p>
+            <p><strong>Período:</strong> ${data.config.periodo_inicio ? 'A partir de ' + new Date(data.config.periodo_inicio).toLocaleDateString('pt-BR') : 'Período não definido'}</p>
           </div>
           
           <div class="resumo">
@@ -3122,7 +3214,7 @@
       const resumoData = [
         ['RELATÓRIO DE CONTROLE DE GASTOS'],
         [''],
-        ['Período:', data.config.periodo_inicio ? new Date(data.config.periodo_inicio).toLocaleDateString('pt-BR') : 'Não definido', 'até', data.config.periodo_fim ? new Date(data.config.periodo_fim).toLocaleDateString('pt-BR') : 'Não definido'],
+        ['Período:', data.config.periodo_inicio ? 'A partir de ' + new Date(data.config.periodo_inicio).toLocaleDateString('pt-BR') : 'Período não definido'],
         ['Verba Total:', formatMoney(verbaTotal)],
         [''],
         ['RESUMO POR CATEGORIA'],
@@ -3522,7 +3614,6 @@
       console.log('🔧 DEBUG: Verificando elementos DOM...');
       const elementosRequeridos = {
         'periodo_inicio': gastosElements.periodoInicio,
-        'periodo_fim': gastosElements.periodoFim,
         'verba_total': gastosElements.verbaTotal,
         'gerarRelatorioGastosBtn': gastosElements.gerarRelatorioBtn,
         'total-hospedagem': gastosElements.totalHospedagem,

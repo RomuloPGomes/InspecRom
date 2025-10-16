@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Teste Isolado de Exportação Excel</title>
+</head>
+<body>
+    <h1>Teste de Exportação Excel</h1>
+    <p>Esta página testa apenas a funcionalidade de exportação Excel isoladamente.</p>
+    
+    <button onclick="testarExportacaoSimples()">🧪 Teste Simples</button>
+    <button onclick="testarExportacaoCompleta()">📊 Teste Completo</button>
+    <button onclick="testarGastos()">💰 Teste Gastos</button>
+    
+    <div id="resultado" style="margin-top: 20px; padding: 10px; border: 1px solid #ccc;"></div>
+
+    <!-- Carregar biblioteca XLSX -->
+    <script src="lib/xlsx.full.min.js"></script>
+    
+    <script>
+        const resultado = document.getElementById('resultado');
+        
+        function log(message, isError = false) {
+            console.log(message);
+            const div = document.createElement('div');
+            div.style.color = isError ? 'red' : 'green';
+            div.innerHTML = message;
+            resultado.appendChild(div);
+        }
+        
+        function testarExportacaoSimples() {
+            resultado.innerHTML = '<h3>Teste Simples</h3>';
+            
+            try {
+                if (typeof XLSX === 'undefined') {
+                    throw new Error('XLSX não está carregado');
+                }
+                
+                log('✅ XLSX carregado corretamente');
+                
+                // Criar um workbook simples
+                const wb = XLSX.utils.book_new();
+                log('✅ Workbook criado');
+                
+                const data = [['Nome', 'Valor'], ['Teste 1', '100'], ['Teste 2', '200']];
+                const ws = XLSX.utils.aoa_to_sheet(data);
+                log('✅ Worksheet criado');
+                
+                XLSX.utils.book_append_sheet(wb, ws, 'Dados');
+                log('✅ Sheet adicionado ao workbook');
+                
+                const fileName = `teste_simples_${Date.now()}.xlsx`;
+                XLSX.writeFile(wb, fileName);
+                log(`✅ Arquivo exportado: ${fileName}`);
+                
+            } catch (error) {
+                log(`❌ Erro: ${error.message}`, true);
+            }
+        }
+        
+        function testarExportacaoCompleta() {
+            resultado.innerHTML = '<h3>Teste Completo (Simulando Inspeção)</h3>';
+            
+            try {
+                if (typeof XLSX === 'undefined') {
+                    throw new Error('XLSX não está carregado');
+                }
+                
+                const wb = XLSX.utils.book_new();
+                
+                // Dados Gerais
+                const dadosGerais = [
+                    ['Concessionária', 'Rodovia', 'KM', 'Data'],
+                    ['Teste Corp', 'BR-101', '123+400', '2025-10-16']
+                ];
+                const wsDG = XLSX.utils.aoa_to_sheet(dadosGerais);
+                XLSX.utils.book_append_sheet(wb, wsDG, 'Dados Gerais');
+                log('✅ Sheet Dados Gerais criado');
+                
+                // Registros
+                const registros = [
+                    ['ID', 'Elemento', 'Anomalia', 'Observações'],
+                    ['001', 'Pilar P1', 'Fissura horizontal', 'Abertura 2mm'],
+                    ['002', 'Vão V1', 'Corrosão de armadura', 'Localizada na face sul']
+                ];
+                const wsR = XLSX.utils.aoa_to_sheet(registros);
+                XLSX.utils.book_append_sheet(wb, wsR, 'Registros');
+                log('✅ Sheet Registros criado');
+                
+                const fileName = `teste_completo_${Date.now()}.xlsx`;
+                XLSX.writeFile(wb, fileName);
+                log(`✅ Arquivo completo exportado: ${fileName}`);
+                
+            } catch (error) {
+                log(`❌ Erro: ${error.message}`, true);
+            }
+        }
+        
+        function testarGastos() {
+            resultado.innerHTML = '<h3>Teste Gastos</h3>';
+            
+            try {
+                if (typeof XLSX === 'undefined') {
+                    throw new Error('XLSX não está carregado');
+                }
+                
+                // Simular dados de gastos
+                const gastosData = {
+                    config: {
+                        periodo_inicio: '2025-10-01',
+                        periodo_fim: '2025-10-31',
+                        verba_total: 5000
+                    },
+                    gastos: [
+                        { categoria: 'hospedagem', valor: 200, data: '2025-10-15', descricao: 'Hotel XYZ' },
+                        { categoria: 'combustivel', valor: 150, data: '2025-10-16', descricao: 'Posto ABC' },
+                        { categoria: 'alimentacao', valor: 80, data: '2025-10-16', descricao: 'Almoço' }
+                    ]
+                };
+                
+                log('✅ Dados de gastos simulados criados');
+                
+                // Calcular totais
+                const totals = {
+                    hospedagem: 0, combustivel: 0, alimentacao: 0,
+                    deslocamento: 0, outros: 0
+                };
+                
+                gastosData.gastos.forEach(gasto => {
+                    if (totals.hasOwnProperty(gasto.categoria)) {
+                        totals[gasto.categoria] += gasto.valor;
+                    }
+                });
+                
+                const totalGeral = Object.values(totals).reduce((sum, val) => sum + val, 0);
+                log(`✅ Totais calculados: R$ ${totalGeral.toFixed(2)}`);
+                
+                // Criar workbook
+                const wb = XLSX.utils.book_new();
+                
+                // Sheet Resumo
+                const resumoData = [
+                    ['RELATÓRIO DE CONTROLE DE GASTOS'],
+                    [''],
+                    ['Período:', gastosData.config.periodo_inicio, 'até', gastosData.config.periodo_fim],
+                    ['Verba Total:', `R$ ${gastosData.config.verba_total.toFixed(2)}`],
+                    [''],
+                    ['RESUMO POR CATEGORIA'],
+                    ['Categoria', 'Valor Total'],
+                    ['🏨 Hospedagem', `R$ ${totals.hospedagem.toFixed(2)}`],
+                    ['⛽ Combustível', `R$ ${totals.combustivel.toFixed(2)}`],
+                    ['🍽️ Alimentação', `R$ ${totals.alimentacao.toFixed(2)}`],
+                    ['🚗 Deslocamento', `R$ ${totals.deslocamento.toFixed(2)}`],
+                    ['📋 Outros', `R$ ${totals.outros.toFixed(2)}`],
+                    [''],
+                    ['TOTAL GERAL:', `R$ ${totalGeral.toFixed(2)}`],
+                    ['VERBA RESTANTE:', `R$ ${(gastosData.config.verba_total - totalGeral).toFixed(2)}`]
+                ];
+                
+                const resumoSheet = XLSX.utils.aoa_to_sheet(resumoData);
+                XLSX.utils.book_append_sheet(wb, resumoSheet, 'Resumo');
+                log('✅ Sheet Resumo criado');
+                
+                // Sheet Detalhado
+                const gastosDetalhados = [['Data', 'Categoria', 'Descrição', 'Valor']];
+                gastosData.gastos.forEach(gasto => {
+                    gastosDetalhados.push([
+                        gasto.data,
+                        gasto.categoria.charAt(0).toUpperCase() + gasto.categoria.slice(1),
+                        gasto.descricao || '',
+                        `R$ ${gasto.valor.toFixed(2)}`
+                    ]);
+                });
+                
+                const detalhesSheet = XLSX.utils.aoa_to_sheet(gastosDetalhados);
+                XLSX.utils.book_append_sheet(wb, detalhesSheet, 'Gastos Detalhados');
+                log('✅ Sheet Detalhado criado');
+                
+                const fileName = `teste_gastos_${Date.now()}.xlsx`;
+                XLSX.writeFile(wb, fileName);
+                log(`✅ Relatório de gastos exportado: ${fileName}`);
+                
+            } catch (error) {
+                log(`❌ Erro: ${error.message}`, true);
+            }
+        }
+        
+        // Verificar ao carregar a página
+        window.addEventListener('load', () => {
+            if (typeof XLSX === 'undefined') {
+                log('❌ XLSX não está carregado na inicialização!', true);
+            } else {
+                log('✅ XLSX carregado corretamente na inicialização');
+            }
+        });
+    </script>
+</body>
+</html>

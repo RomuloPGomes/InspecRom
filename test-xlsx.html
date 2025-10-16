@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Teste XLSX Library</title>
+</head>
+<body>
+    <h1>Teste da Biblioteca XLSX</h1>
+    <button onclick="testXLSX()">Testar XLSX</button>
+    <div id="result"></div>
+
+    <script src="lib/xlsx.full.min.js"></script>
+    <script>
+        function testXLSX() {
+            const resultDiv = document.getElementById('result');
+            
+            console.log('Testando XLSX...');
+            
+            if (typeof XLSX === 'undefined') {
+                resultDiv.innerHTML = '<p style="color: red;">❌ XLSX não está carregado!</p>';
+                console.error('XLSX não está disponível');
+                return;
+            }
+            
+            try {
+                // Criar um workbook simples para teste
+                const wb = XLSX.utils.book_new();
+                const ws = XLSX.utils.aoa_to_sheet([['Teste', 'Funcionando'], ['1', 'Sim']]);
+                XLSX.utils.book_append_sheet(wb, ws, 'Teste');
+                
+                // Tentar gerar o arquivo
+                XLSX.writeFile(wb, 'teste.xlsx');
+                
+                resultDiv.innerHTML = '<p style="color: green;">✅ XLSX está funcionando corretamente!</p>';
+                console.log('XLSX funcionando corretamente');
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<p style="color: red;">❌ Erro ao testar XLSX: ${error.message}</p>`;
+                console.error('Erro ao testar XLSX:', error);
+            }
+        }
+        
+        // Verificar se XLSX carregou quando a página carrega
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('XLSX disponível:', typeof XLSX !== 'undefined');
+        });
+    </script>
+</body>
+</html>
